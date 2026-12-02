@@ -94,7 +94,11 @@ Request fields:
 {"custom_id":"req-1","method":"POST","url":"/v1/decisions","body":{"model":"your-decision-model","input":"I was charged twice this month.","questions":[{"type":"predicate","name":"refund","instructions":"Is the customer asking for a refund?"},{"type":"score","instructions":"How urgent?","levels":[{"label":"Later"},{"label":"Now"}]}]}}
 ```
 
-A line on either endpoint can ask at most 64 questions. Impala checks every line against the endpoint's request format before it provisions GPUs, and refuses invalid lines with field-level errors. Decision models are available on request; contact your Impala account team.
+A line on either endpoint can ask at most 64 questions. Impala checks every line against the endpoint's request format before it provisions GPUs, and refuses invalid lines with field-level errors.
+
+To send a single decision request in real time, `POST` the same body to `/v1/decisions` on your Impala endpoint. Streaming isn't supported, and Impala returns `400` for a request that sets `stream`. `/v1/systemone` bodies are accepted only in batches.
+
+Decision models are available on request; contact your Impala account team.
 
 The response includes an `id` for the batch (for example, `batch-xyz789`).
 
