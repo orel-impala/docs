@@ -38,6 +38,7 @@
         "pages": [
           "run-your-first-batch",
           "jobs-and-job-ids",
+          "submission-ids",
           "pass_images_with_image_url",
           "video-input"
         ]
