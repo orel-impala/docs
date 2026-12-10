@@ -1,0 +1,58 @@
+---
+title: "Submission IDs"
+description: "Tag every file and batch with your own ID, so a lost response never turns into a duplicate run."
+---
+
+A batch create or file upload can succeed on our side while the response never reaches you: a timeout, a dropped connection, a restart on your end. Retrying blindly would start a second run. Give every submission an ID you generate yourself, and you can always check whether it landed before you retry.
+
+## How it works
+
+1. Generate a **submission ID** before you submit, for example a UUID or a hash of the input file. Store it with your own job record.
+2. Put it in the filename when you upload the input file.
+3. Put it in `metadata` when you create the batch.
+4. If a call fails without a response, list your files or batches and look for the ID. New files and batches are listed as soon as they're created, so found means the call landed: use that object. Not found means it's safe to retry.
+5. Poll the batch by its `id` until it reaches a final status, then read the output file.
+
+## Example
+
+```python
+import uuid
+from openai import OpenAI, APIConnectionError, APITimeoutError, InternalServerError
+
+client = OpenAI(base_url=f"{BASE_URL}/v1", api_key=IMPALA_API_KEY)
+LOST = (APITimeoutError, APIConnectionError, InternalServerError)
+
+def upload(path, sid):
+    try:
+        return client.files.create(file=(f"{sid}.jsonl", open(path, "rb")), purpose="batch").id
+    except LOST:
+        hit = next((f for f in client.files.list(purpose="batch") if sid in f.filename), None)
+        return hit.id if hit else upload(path, sid)
+
+def create(file_id, sid):
+    try:
+        return client.batches.create(
+            input_file_id=file_id,
+            endpoint="/v1/chat/completions",
+            completion_window="unlimited",
+            metadata={"submission_id": sid},
+        ).id
+    except LOST:
+        hit = next((b for b in client.batches.list(limit=100)
+                    if (b.metadata or {}).get("submission_id") == sid), None)
+        return hit.id if hit else create(file_id, sid)
+
+sid = str(uuid.uuid4())
+batch_id = create(upload("input.jsonl", sid), sid)
+```
+
+Iterating over `files.list()` and `batches.list()` pages through every result, so the lookup also finds older submissions.
+
+## Good to know
+
+- `metadata` holds up to 16 key-value pairs. Keys are up to 64 characters, values up to 512.
+- `GET /v1/files` accepts `purpose`, `order`, `after` and `limit`. `GET /v1/batches` accepts `after` and `limit` (up to 100 per page).
+- Every completed batch has an `error_file_id`, even when no request failed. Use `request_counts.failed` to decide whether there's anything to read in it.
+- After `DELETE /v1/files/{file_id}`, `GET /v1/files/{file_id}` returns 404.
+
+See [Run a batch](/run-your-first-batch) for the full upload, create and poll flow.
