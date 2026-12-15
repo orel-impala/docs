@@ -19,7 +19,8 @@
           "introduction",
           "async-inference",
           "completion-windows",
-          "deployment-options"
+          "deployment-options",
+          "models"
         ]
       },
       {
