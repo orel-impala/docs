@@ -81,9 +81,24 @@ Request fields:
 | Field | Value |
 | --- | --- |
 | input\_file\_id | The id returned by Step 2 |
-| endpoint | One of /v1/chat/completions, /v1/completions, /v1/embeddings, /v1/responses — must match the url field in each JSONL line |
+| endpoint | One of /v1/chat/completions, /v1/completions, /v1/embeddings, /v1/responses, /v1/systemone, /v1/decisions. It must match the url field in each JSONL line |
 | completion\_window | "unlimited" |
 | job\_id | Optional. A Job ID supplied to you by Impala (job-xxxxxxxx) |
+
+`/v1/systemone` and `/v1/decisions` are for decision models:
+
+- On `/v1/systemone`, each line's `body` carries a `model`, a `state` and a `questions` object.
+- On `/v1/decisions`, each line's `body` carries a `model`, an `input` and a `questions` list. `input` is a string or a list of user messages with text content only. Each question has a `type` of `predicate`, `choice` or `score` and an `instructions` string. A `choice` question lists 2 to 255 `choices`, and a `score` question lists 2 to 10 `levels`.
+
+```text
+{"custom_id":"req-1","method":"POST","url":"/v1/decisions","body":{"model":"your-decision-model","input":"I was charged twice this month.","questions":[{"type":"predicate","name":"refund","instructions":"Is the customer asking for a refund?"},{"type":"score","instructions":"How urgent?","levels":[{"label":"Later"},{"label":"Now"}]}]}}
+```
+
+A line on either endpoint can ask at most 64 questions. Impala checks every line against the endpoint's request format before it provisions GPUs, and refuses invalid lines with field-level errors.
+
+To send a single decision request in real time, `POST` the same body to `/v1/decisions` on your Impala endpoint. Streaming isn't supported, and Impala returns `400` for a request that sets `stream`. `/v1/systemone` bodies are accepted only in batches.
+
+Decision models are available on request; contact your Impala account team.
 
 The response includes an `id` for the batch (for example, `batch-xyz789`).
 
