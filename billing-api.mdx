@@ -340,7 +340,7 @@ Errors return JSON with a `detail` message. Errors specific to this API also car
 | `422` | `invalid_group_by` | `group_by` has a value other than `model` or `api_key`. |
 | `422` | `unknown_api_key_ids` | `api_key_ids` includes an ID that isn't a current key on your team. The body lists the offending IDs in `api_key_ids`. |
 
-Other errors carry no `code`. A date that isn't `YYYY-MM-DD` returns `422` with a list of validation errors in `detail`. `/v1/account/prices` returns `404` on plans other than pay-as-you-go. A `502` means an upstream service didn't answer; retry the request.
+Other errors carry no `code`. A date that isn't `YYYY-MM-DD` returns `422` with a list of validation errors in `detail`. `/v1/account/prices` returns `404` on contract plans, and on committed-usage plans before their billing is set up. A `502` means an upstream service didn't answer; retry the request.
 
 ## Full example
 
