@@ -7,10 +7,10 @@ The Billing API returns your team's usage and spend as JSON, so you can track co
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| `GET` | `/v1/account` | Team, plan and the calling key; on pay-as-you-go, also the wallet |
+| `GET` | `/v1/account` | Team, plan and the calling key; on pay-as-you-go and prepaid, also the wallet |
 | `GET` | `/v1/account/keys` | Your team's API keys, metadata only |
 | `GET` | `/v1/account/spend` | Spend, requests and tokens in daily buckets |
-| `GET` | `/v1/account/prices` | Your per-token price list (pay-as-you-go and committed usage) |
+| `GET` | `/v1/account/prices` | Your per-token price list (pay-as-you-go, prepaid and committed usage) |
 
 Base URL: `https://api.platform.getimpala.ai`
 
@@ -26,7 +26,7 @@ A blocked or expired key gets a `401`. Billing reads keep working when your wall
 
 ## Plan differences
 
-On pay-as-you-go, `/v1/account` includes `wallet`. On other plans, `wallet` is left out of the response (the field is absent, not `null`). `/v1/account/prices` returns your price list on pay-as-you-go and on committed-usage plans once Impala has set up your committed-usage billing. On contract plans, and on committed usage before that setup, it returns `404`. `/v1/account/spend` reports `spend_usd` on pay-as-you-go and committed-usage plans; on contract plans it's `null`. `/v1/account/keys` works the same on every plan.
+On pay-as-you-go and prepaid, `/v1/account` includes `wallet`. On other plans, `wallet` is left out of the response (the field is absent, not `null`). `/v1/account/prices` returns your price list on pay-as-you-go, on prepaid, and on committed-usage plans once Impala has set up your committed-usage billing. On contract plans, and on committed usage before that setup, it returns `404`. `/v1/account/spend` reports `spend_usd` on pay-as-you-go, prepaid and committed-usage plans; on contract plans it's `null`. `/v1/account/keys` works the same on every plan.
 
 ## Endpoints
 
@@ -38,7 +38,7 @@ On pay-as-you-go, `/v1/account` includes `wallet`. On other plans, `wallet` is l
 
 `GET /v1/account`
 
-Returns your team, billing plan and the key that made the call. On pay-as-you-go, it also returns `wallet`.
+Returns your team, billing plan and the key that made the call. On pay-as-you-go and prepaid, it also returns `wallet`.
 
 ```bash
 curl https://api.platform.getimpala.ai/v1/account \
@@ -78,12 +78,12 @@ curl https://api.platform.getimpala.ai/v1/account \
 
 <ResponseField name="customer_id" type="string | null">Your customer ID.</ResponseField>
 <ResponseField name="team_alias" type="string | null">Your team's name.</ResponseField>
-<ResponseField name="billing_plan" type="string | null">`pay_as_you_go`, `contract` or `committed_usage`. `null` if your team has no plan on record.</ResponseField>
+<ResponseField name="billing_plan" type="string | null">`pay_as_you_go`, `prepaid`, `contract` or `committed_usage`. `null` if your team has no plan on record.</ResponseField>
 <ResponseField name="key" type="object">
   The calling key, with the same fields as an entry in [`/v1/account/keys`](#list-keys).
 </ResponseField>
 <ResponseField name="wallet" type="object">
-  Pay-as-you-go only. Your prepaid wallet, in integer US cents.
+  Pay-as-you-go and prepaid only. Your wallet, in integer US cents.
 
   <Expandable title="properties">
     <ResponseField name="currency" type="string">Always `usd`.</ResponseField>
@@ -93,7 +93,7 @@ curl https://api.platform.getimpala.ai/v1/account \
     <ResponseField name="adjustments_cents" type="integer">Refunds and corrections, either sign.</ResponseField>
     <ResponseField name="spent_cents" type="integer">Usage charged to the wallet since you enrolled. Lags the last request by about a minute.</ResponseField>
     <ResponseField name="overdraft_cents" type="integer">How far below zero the balance may go.</ResponseField>
-    <ResponseField name="floor_cents" type="integer">Minus `overdraft_cents`. Inference requests are refused once `balance_cents` drops below it.</ResponseField>
+    <ResponseField name="floor_cents" type="integer">Minus `overdraft_cents`. Inference requests are refused once `balance_cents` drops below it, except on prepaid, where requests keep working and the balance can go negative.</ResponseField>
     <ResponseField name="blocked" type="boolean">`true` while nothing has been funded (`funded_cents` is `0` or less). A funded wallet that runs past the floor still reads `false`, so compare `balance_cents` with `floor_cents` to tell whether requests are being refused.</ResponseField>
     <ResponseField name="spend_as_of" type="integer">When `spent_cents` was read, as Unix seconds.</ResponseField>
   </Expandable>
@@ -340,7 +340,7 @@ Errors return JSON with a `detail` message. Errors specific to this API also car
 | `422` | `invalid_group_by` | `group_by` has a value other than `model` or `api_key`. |
 | `422` | `unknown_api_key_ids` | `api_key_ids` includes an ID that isn't a current key on your team. The body lists the offending IDs in `api_key_ids`. |
 
-Other errors carry no `code`. A date that isn't `YYYY-MM-DD` returns `422` with a list of validation errors in `detail`. `/v1/account/prices` returns `404` on plans other than pay-as-you-go. A `502` means an upstream service didn't answer; retry the request.
+Other errors carry no `code`. A date that isn't `YYYY-MM-DD` returns `422` with a list of validation errors in `detail`. `/v1/account/prices` returns `404` on contract plans, and on committed usage before its billing is set up. A `502` means an upstream service didn't answer; retry the request.
 
 ## Full example
 
