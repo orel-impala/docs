@@ -30,7 +30,8 @@
           "impala-cloud-setup",
           "send-a-request",
           "rate-limit-webhooks",
-          "billing-api"
+          "billing-api",
+          "prometheus-metrics"
         ]
       },
       {
