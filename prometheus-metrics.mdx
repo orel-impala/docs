@@ -57,7 +57,7 @@ Every value is a gauge over the last 5 measured minutes. Request metrics are spl
 | `impala_rate_limited_requests_5m` | `api_key`, `model` | Rate-limited requests. Already counted under `error="client"`. |
 | `impala_timed_out_requests_5m` | `api_key`, `model` | Timed-out requests. Already counted under `error="service"`. |
 | `impala_request_latency_seconds` | `api_key`, `model`, `percentile` | End-to-end latency at `p50`, `p95` and `p99`. |
-| `impala_time_to_first_token_seconds` | `api_key`, `model`, `percentile` | Time to first token at `p50`, `p95` and `p99`, streaming requests only. |
+| `impala_time_to_first_token_seconds` | `api_key`, `model`, `percentile` | Time to first token at `p50`, `p90` and `p95`, streaming requests only. |
 | `impala_metrics_incomplete` | `part` | `0` normally. `1` when some data in the window is missing (see below). |
 | `impala_metrics_window_end_timestamp_seconds` | | When the 5-minute window ends, as Unix seconds. |
 | `impala_metrics_grouped_pairs` | | `0` normally. The number of key and model pairs counted together under `(other)` (see below). |
