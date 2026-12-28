@@ -254,7 +254,7 @@ curl "https://api.platform.getimpala.ai/v1/account/spend?start=2026-10-01&end=20
   The sum of every row in the report.
 
   <Expandable title="properties">
-    <ResponseField name="spend_usd" type="number | null">Your billed spend in USD, as your Billing page shows it. `null` on rows split by API key, when `api_key_ids` narrows the report, and on contract plans.</ResponseField>
+    <ResponseField name="spend_usd" type="number | null">Your billed spend in USD, as your Billing page shows it. `null` only on contract plans.</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Input tokens.</ResponseField>
     <ResponseField name="completion_tokens" type="integer">Output tokens.</ResponseField>
     <ResponseField name="cache_read_input_tokens" type="integer">Input tokens served from cache. Included in `prompt_tokens`.</ResponseField>
@@ -271,11 +271,15 @@ curl "https://api.platform.getimpala.ai/v1/account/spend?start=2026-10-01&end=20
     <ResponseField name="start" type="string">The day.</ResponseField>
     <ResponseField name="end" type="string">The next day (exclusive).</ResponseField>
     <ResponseField name="totals" type="object">The day's totals, with the same fields as the report's `totals`.</ResponseField>
-    <ResponseField name="results" type="object[]">One row per group, with the same metrics as `totals` plus `model`, `api_key_id` and `api_key_alias`. A dimension you didn't group by is `null`. `api_key_alias` is also `null` for a key with no alias or a deleted key, so fall back to `api_key_id`. Model names are the ones your dashboard shows; usage that doesn't map to one of them is reported as `(other)`.</ResponseField>
+    <ResponseField name="results" type="object[]">One row per group, with the same metrics as `totals` plus `model`, `api_key_id` and `api_key_alias`. A dimension you didn't group by is `null`. `api_key_alias` is also `null` for a key with no alias, so fall back to `api_key_id`. Grouped by `api_key`, a deleted key keeps its ID and alias, and a rotated key and its replacement are two IDs. A row with `api_key_id: null` holds spend that can't be matched to a key ID; its `api_key_alias` is the name the usage was recorded under, if any. Model names are the ones your dashboard shows; usage that doesn't map to one of them is reported as `(other)`.</ResponseField>
   </Expandable>
 </ResponseField>
 
-Token and request counts come from the usage meter, and the API key breakdown is usage only: grouping by `api_key` or filtering with `api_key_ids` returns `spend_usd: null`. Days before your billing started show their usage at `0`.
+`spend_usd` is returned on every row and with every grouping, including `group_by=api_key` and reports narrowed by `api_key_ids`. Split by API key, the rows add up to the same total as split by model. On committed-usage plans, days older than about 90 days are kept by model only, so all of their spend is on the row with `api_key_id: null` and each key's row reads `0`.
+
+Per-key spend here can differ from `spend_usd` on [`/v1/account/keys`](#list-keys) for the same period. That figure is the key's own meter: a daily cap restarts it, and rotating a key that has a budget moves it to the new key.
+
+Token and request counts come from the usage meter. Days before your billing started show their usage at `0`.
 
 ### Get prices
 
