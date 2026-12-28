@@ -145,8 +145,8 @@ curl https://api.platform.getimpala.ai/v1/account/keys \
     <ResponseField name="id" type="string">An opaque ID for the key. This is the value `api_key_ids` takes on [`/v1/account/spend`](#get-spend).</ResponseField>
     <ResponseField name="alias" type="string | null">The key's name.</ResponseField>
     <ResponseField name="masked" type="string | null">The key with most characters hidden.</ResponseField>
-    <ResponseField name="spend_usd" type="number">Spend metered on this key, in USD.</ResponseField>
-    <ResponseField name="max_budget_usd" type="number | null">This key's own spending cap in USD, separate from your wallet. `null` if the key has no cap.</ResponseField>
+    <ResponseField name="spend_usd" type="number">Spend metered on this key, in USD. On a key that has or has had a [daily cap](/api-key-limits), this is spend since the cap last reset at midnight UTC; otherwise it's the key's lifetime spend.</ResponseField>
+    <ResponseField name="max_budget_usd" type="number | null">This key's own spending cap in USD, separate from your wallet. On a key with a daily cap, this is the daily cap. `null` if the key has no cap.</ResponseField>
     <ResponseField name="budget_remaining_usd" type="number | null">`max_budget_usd` minus `spend_usd`. `null` if the key has no cap.</ResponseField>
     <ResponseField name="blocked" type="boolean">Whether the key is blocked.</ResponseField>
     <ResponseField name="created_at" type="string | null">When the key was created, as an ISO 8601 timestamp.</ResponseField>
