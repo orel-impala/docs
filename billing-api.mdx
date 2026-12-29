@@ -7,10 +7,10 @@ The Billing API returns your team's usage and spend as JSON, so you can track co
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| `GET` | `/v1/account` | Team, plan and the calling key; on pay-as-you-go, also the wallet |
+| `GET` | `/v1/account` | Team, plan and the calling key; on pay-as-you-go and prepaid, also the wallet |
 | `GET` | `/v1/account/keys` | Your team's API keys, metadata only |
 | `GET` | `/v1/account/spend` | Spend, requests and tokens in daily buckets |
-| `GET` | `/v1/account/prices` | Your per-token price list (pay-as-you-go and committed usage) |
+| `GET` | `/v1/account/prices` | Your per-token price list (pay-as-you-go, prepaid and committed usage) |
 
 Base URL: `https://api.platform.getimpala.ai`
 
@@ -26,7 +26,7 @@ A blocked or expired key gets a `401`. Billing reads keep working when your wall
 
 ## Plan differences
 
-On pay-as-you-go, `/v1/account` includes `wallet`. On other plans, `wallet` is left out of the response (the field is absent, not `null`). `/v1/account/prices` returns your price list on pay-as-you-go and on committed-usage plans once Impala has set up your committed-usage billing. On contract plans, and on committed usage before that setup, it returns `404`. `/v1/account/spend` reports `spend_usd` on pay-as-you-go and committed-usage plans; on contract plans it's `null`. `/v1/account/keys` works the same on every plan.
+On pay-as-you-go and prepaid, `/v1/account` includes `wallet`. On other plans, `wallet` is left out of the response (the field is absent, not `null`). `/v1/account/prices` returns your price list on pay-as-you-go, on prepaid, and on committed-usage plans once Impala has set up your committed-usage billing. On contract plans, and on committed usage before that setup, it returns `404`. `/v1/account/spend` reports `spend_usd` on pay-as-you-go, prepaid and committed-usage plans; on contract plans it's `null`. `/v1/account/keys` works the same on every plan.
 
 ## Endpoints
 
@@ -38,7 +38,7 @@ On pay-as-you-go, `/v1/account` includes `wallet`. On other plans, `wallet` is l
 
 `GET /v1/account`
 
-Returns your team, billing plan and the key that made the call. On pay-as-you-go, it also returns `wallet`.
+Returns your team, billing plan and the key that made the call. On pay-as-you-go and prepaid, it also returns `wallet`.
 
 ```bash
 curl https://api.platform.getimpala.ai/v1/account \
@@ -78,12 +78,12 @@ curl https://api.platform.getimpala.ai/v1/account \
 
 <ResponseField name="customer_id" type="string | null">Your customer ID.</ResponseField>
 <ResponseField name="team_alias" type="string | null">Your team's name.</ResponseField>
-<ResponseField name="billing_plan" type="string | null">`pay_as_you_go`, `contract` or `committed_usage`. `null` if your team has no plan on record.</ResponseField>
+<ResponseField name="billing_plan" type="string | null">`pay_as_you_go`, `prepaid`, `contract` or `committed_usage`. `null` if your team has no plan on record.</ResponseField>
 <ResponseField name="key" type="object">
   The calling key, with the same fields as an entry in [`/v1/account/keys`](#list-keys).
 </ResponseField>
 <ResponseField name="wallet" type="object">
-  Pay-as-you-go only. Your prepaid wallet, in integer US cents.
+  Pay-as-you-go and prepaid only. Your wallet, in integer US cents.
 
   <Expandable title="properties">
     <ResponseField name="currency" type="string">Always `usd`.</ResponseField>
@@ -93,7 +93,7 @@ curl https://api.platform.getimpala.ai/v1/account \
     <ResponseField name="adjustments_cents" type="integer">Refunds and corrections, either sign.</ResponseField>
     <ResponseField name="spent_cents" type="integer">Usage charged to the wallet since you enrolled. Lags the last request by about a minute.</ResponseField>
     <ResponseField name="overdraft_cents" type="integer">How far below zero the balance may go.</ResponseField>
-    <ResponseField name="floor_cents" type="integer">Minus `overdraft_cents`. Inference requests are refused once `balance_cents` drops below it.</ResponseField>
+    <ResponseField name="floor_cents" type="integer">Minus `overdraft_cents`. Inference requests are refused once `balance_cents` drops below it, except on prepaid, where requests keep working and the balance can go negative.</ResponseField>
     <ResponseField name="blocked" type="boolean">`true` while nothing has been funded (`funded_cents` is `0` or less). A funded wallet that runs past the floor still reads `false`, so compare `balance_cents` with `floor_cents` to tell whether requests are being refused.</ResponseField>
     <ResponseField name="spend_as_of" type="integer">When `spent_cents` was read, as Unix seconds.</ResponseField>
   </Expandable>
@@ -145,8 +145,8 @@ curl https://api.platform.getimpala.ai/v1/account/keys \
     <ResponseField name="id" type="string">An opaque ID for the key. This is the value `api_key_ids` takes on [`/v1/account/spend`](#get-spend).</ResponseField>
     <ResponseField name="alias" type="string | null">The key's name.</ResponseField>
     <ResponseField name="masked" type="string | null">The key with most characters hidden.</ResponseField>
-    <ResponseField name="spend_usd" type="number">Spend metered on this key, in USD.</ResponseField>
-    <ResponseField name="max_budget_usd" type="number | null">This key's own spending cap in USD, separate from your wallet. `null` if the key has no cap.</ResponseField>
+    <ResponseField name="spend_usd" type="number">Spend metered on this key, in USD. On a key that has or has had a [daily cap](/api-key-limits), this is spend since the cap last reset at midnight UTC; otherwise it's the key's lifetime spend.</ResponseField>
+    <ResponseField name="max_budget_usd" type="number | null">This key's own spending cap in USD, separate from your wallet. On a key with a daily cap, this is the daily cap. `null` if the key has no cap.</ResponseField>
     <ResponseField name="budget_remaining_usd" type="number | null">`max_budget_usd` minus `spend_usd`. `null` if the key has no cap.</ResponseField>
     <ResponseField name="blocked" type="boolean">Whether the key is blocked.</ResponseField>
     <ResponseField name="created_at" type="string | null">When the key was created, as an ISO 8601 timestamp.</ResponseField>
@@ -254,7 +254,7 @@ curl "https://api.platform.getimpala.ai/v1/account/spend?start=2026-10-01&end=20
   The sum of every row in the report.
 
   <Expandable title="properties">
-    <ResponseField name="spend_usd" type="number | null">Your billed spend in USD, as your Billing page shows it. `null` on rows split by API key, when `api_key_ids` narrows the report, and on contract plans.</ResponseField>
+    <ResponseField name="spend_usd" type="number | null">Your billed spend in USD, as your Billing page shows it. `null` only on contract plans.</ResponseField>
     <ResponseField name="prompt_tokens" type="integer">Input tokens.</ResponseField>
     <ResponseField name="completion_tokens" type="integer">Output tokens.</ResponseField>
     <ResponseField name="cache_read_input_tokens" type="integer">Input tokens served from cache. Included in `prompt_tokens`.</ResponseField>
@@ -271,17 +271,21 @@ curl "https://api.platform.getimpala.ai/v1/account/spend?start=2026-10-01&end=20
     <ResponseField name="start" type="string">The day.</ResponseField>
     <ResponseField name="end" type="string">The next day (exclusive).</ResponseField>
     <ResponseField name="totals" type="object">The day's totals, with the same fields as the report's `totals`.</ResponseField>
-    <ResponseField name="results" type="object[]">One row per group, with the same metrics as `totals` plus `model`, `api_key_id` and `api_key_alias`. A dimension you didn't group by is `null`. `api_key_alias` is also `null` for a key with no alias or a deleted key, so fall back to `api_key_id`. Model names are the ones your dashboard shows; usage that doesn't map to one of them is reported as `(other)`.</ResponseField>
+    <ResponseField name="results" type="object[]">One row per group, with the same metrics as `totals` plus `model`, `api_key_id` and `api_key_alias`. A dimension you didn't group by is `null`. `api_key_alias` is also `null` for a key with no alias, so fall back to `api_key_id`. Grouped by `api_key`, a deleted key keeps its ID and alias, and a rotated key and its replacement are two IDs. A row with `api_key_id: null` holds spend that can't be matched to a key ID; its `api_key_alias` is the name the usage was recorded under, if any. Model names are the ones your dashboard shows; usage that doesn't map to one of them is reported as `(other)`.</ResponseField>
   </Expandable>
 </ResponseField>
 
-Token and request counts come from the usage meter, and the API key breakdown is usage only: grouping by `api_key` or filtering with `api_key_ids` returns `spend_usd: null`. Days before your billing started show their usage at `0`.
+`spend_usd` is returned on every row and with every grouping, including `group_by=api_key` and reports narrowed by `api_key_ids`. Split by API key, the rows add up to the same total as split by model. On committed-usage plans, days older than about 90 days are kept by model only, so all of their spend is on the row with `api_key_id: null` and each key's row reads `0`.
+
+Per-key spend here can differ from `spend_usd` on [`/v1/account/keys`](#list-keys) for the same period. That figure is the key's own meter: a daily cap restarts it, and rotating a key that has a budget moves it to the new key.
+
+Token and request counts come from the usage meter. Days before your billing started show their usage at `0`.
 
 ### Get prices
 
 `GET /v1/account/prices`
 
-Returns your price list in USD per 1M tokens. On pay-as-you-go, it's the one your Billing page shows. Committed-usage plans are billed per model at these prices too. Contract plans, and committed-usage plans before their billing is set up, get a `404`.
+Returns your price list in USD per 1M tokens. On pay-as-you-go, team admins see the same list in the **Prices** card in [Settings](https://platform.getimpala.ai/settings). Committed-usage plans are billed per model at these prices too. Contract plans, and committed-usage plans before their billing is set up, get a `404`.
 
 ```bash
 curl https://api.platform.getimpala.ai/v1/account/prices \
@@ -340,7 +344,7 @@ Errors return JSON with a `detail` message. Errors specific to this API also car
 | `422` | `invalid_group_by` | `group_by` has a value other than `model` or `api_key`. |
 | `422` | `unknown_api_key_ids` | `api_key_ids` includes an ID that isn't a current key on your team. The body lists the offending IDs in `api_key_ids`. |
 
-Other errors carry no `code`. A date that isn't `YYYY-MM-DD` returns `422` with a list of validation errors in `detail`. `/v1/account/prices` returns `404` on plans other than pay-as-you-go. A `502` means an upstream service didn't answer; retry the request.
+Other errors carry no `code`. A date that isn't `YYYY-MM-DD` returns `422` with a list of validation errors in `detail`. `/v1/account/prices` returns `404` on contract plans, and on committed usage before its billing is set up. A `502` means an upstream service didn't answer; retry the request.
 
 ## Full example
 
