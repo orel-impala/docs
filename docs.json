@@ -19,7 +19,8 @@
           "introduction",
           "async-inference",
           "completion-windows",
-          "deployment-options"
+          "deployment-options",
+          "models"
         ]
       },
       {
@@ -29,7 +30,9 @@
           "impala-cloud-setup",
           "send-a-request",
           "rate-limit-webhooks",
-          "billing-api"
+          "api-key-limits",
+          "billing-api",
+          "prometheus-metrics"
         ]
       },
       {
@@ -38,6 +41,7 @@
         "pages": [
           "run-your-first-batch",
           "jobs-and-job-ids",
+          "submission-ids",
           "pass_images_with_image_url",
           "video-input"
         ]
