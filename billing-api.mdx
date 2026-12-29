@@ -285,7 +285,7 @@ Token and request counts come from the usage meter. Days before your billing sta
 
 `GET /v1/account/prices`
 
-Returns your price list in USD per 1M tokens. On pay-as-you-go, team admins see the same list in the **Prices** card in [Settings](https://platform.getimpala.ai/settings). Committed-usage plans are billed per model at these prices too. Contract plans, and committed-usage plans before their billing is set up, get a `404`.
+Returns your price list in USD per 1M tokens. On pay-as-you-go, team admins see the same list in the **Prices** card in [Settings](https://platform.getimpala.ai/settings). Committed-usage plans are billed per model at these prices too, and their billing card in Settings shows the same list. Contract plans, and committed-usage plans before their billing is set up, get a `404`.
 
 ```bash
 curl https://api.platform.getimpala.ai/v1/account/prices \
