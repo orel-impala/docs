@@ -98,7 +98,7 @@ A line on either endpoint can ask at most 64 questions. Impala checks every line
 
 To send a single decision request in real time, `POST` the same body to `/v1/decisions` on your Impala endpoint. Streaming isn't supported, and Impala returns `400` for a request that sets `stream`. `/v1/systemone` bodies are accepted only in batches.
 
-Decision models are available on request; contact your Impala account team.
+See [Models](/models#embedding-and-decision-models) for the decision models Impala serves.
 
 The response includes an `id` for the batch (for example, `batch-xyz789`).
 
