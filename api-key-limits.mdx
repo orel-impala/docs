@@ -1,0 +1,35 @@
+---
+title: "API key limits"
+description: "Give each API key its own requests-per-minute limit and daily spend cap, so test and research keys can't use up your production allowance."
+---
+
+Each API key can have its own **request limit**, in requests per minute, and its own **daily cap**, in USD. Use them to keep a testing or research key from using up the allowance or budget your production keys depend on.
+
+Over either limit, that key's requests return `429`. Your team's other keys keep working. Your team's own limits still apply to every key, and whichever limit is lower blocks first. A key with no limits of its own can use your team's whole allowance.
+
+## Set limits on a key
+
+Team admins can set limits. Members see each key's limits but can't change them.
+
+1. Open [API keys](https://platform.getimpala.ai/keys) on the platform.
+2. To limit a new key, click **Create key** and fill in **Requests per minute** and **Daily cap (USD)**. To change an existing key, click **Edit limits** on its row.
+3. Leave a field empty for no limit, then save.
+
+The request limit is a whole number of 1 or more. The daily cap is any amount above 0, such as `25` or `2.50`.
+
+The key list shows each key's **RPM limit** and, under **Spent today**, what the key has spent against its cap. A key at its cap shows **Cap reached** and when the cap resets.
+
+## How the daily cap counts
+
+- The cap resets at midnight UTC.
+- Impala counts a request's cost once the request finishes, so a key can go slightly over its cap.
+- When you add a cap to a key that's in use, its requests may return `429` until about a minute after the requests already running finish. With long streamed responses, this can take several minutes.
+- If the **Daily cap (USD)** field shows **Set by Impala**, Impala has set a budget on that key. Contact your Impala account team to change it.
+
+## Teams with rate limit webhooks
+
+If your team is set up for [rate limit webhooks](/rate-limit-webhooks), a key can't have its own request limit, because webhook events report only your team's limits. You can still set a daily cap.
+
+## Rotating a key
+
+Rotating a key issues a new key with the same name, request limit, daily cap and spend so far. Switch your apps to the new key, since the old one stops working. If the platform can't confirm that the old key was revoked, it says so. Check the key list and revoke the old key there if it's still listed.

@@ -1,0 +1,99 @@
+---
+title: "Prometheus metrics"
+description: "Scrape your team's request counts, errors and latency per API key and model in the Prometheus format, with the API key you use for inference."
+---
+
+`GET /v1/account/metrics` returns your team's recent requests, failures and latency in the Prometheus text format, so Prometheus, Better Stack or any other scraper can graph and alert on them. Like the [Billing API](/billing-api), it's read-only and scoped to the team that owns the calling key: any key on your team reads the metrics of every key on the team.
+
+```bash
+curl https://api.platform.getimpala.ai/v1/account/metrics \
+  -H "Authorization: Bearer $IMPALA_API_KEY"
+```
+
+```text
+# HELP impala_requests_5m Requests in the 5 minutes up to impala_metrics_window_end_timestamp_seconds.
+# TYPE impala_requests_5m gauge
+impala_requests_5m{api_key="production",model="glm-5.3"} 1240.0
+# TYPE impala_failed_requests_5m gauge
+impala_failed_requests_5m{api_key="production",error="client",model="glm-5.3"} 3.0
+impala_failed_requests_5m{api_key="production",error="service",model="glm-5.3"} 0.0
+# TYPE impala_request_latency_seconds gauge
+impala_request_latency_seconds{api_key="production",model="glm-5.3",percentile="p95"} 4.2
+# TYPE impala_metrics_incomplete gauge
+impala_metrics_incomplete{part="requests"} 0.0
+# TYPE impala_metrics_window_end_timestamp_seconds gauge
+impala_metrics_window_end_timestamp_seconds 1.7672256e+09
+```
+
+## Set up a scrape
+
+Point your scraper at `https://api.platform.getimpala.ai/v1/account/metrics` and send your API key as a bearer token in the `Authorization` header. A 60-second scrape interval is enough, because the values change at most once a minute.
+
+In Better Stack, create a **Prometheus scrape** source with the endpoint's full URL. Under **Advanced settings**, add a request header `Authorization` with the value `Bearer <YOUR_IMPALA_API_KEY>`.
+
+In Prometheus, add a scrape job:
+
+```yaml prometheus.yml
+scrape_configs:
+  - job_name: impala
+    scrape_interval: 60s
+    scheme: https
+    metrics_path: /v1/account/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/impala-api-key
+    static_configs:
+      - targets: ["api.platform.getimpala.ai"]
+```
+
+## Metrics
+
+Every value is a gauge over the last 5 measured minutes. Request metrics are split by `api_key` (the key's name) and `model` (the model names your dashboard shows, or `(other)`).
+
+| Metric | Labels | Value |
+| --- | --- | --- |
+| `impala_requests_5m` | `api_key`, `model` | Requests. A retried request counts once. |
+| `impala_failed_requests_5m` | `api_key`, `model`, `error` | Failed requests. `error` is `client` (your side, rate limits included) or `service` (Impala's side, timeouts included). |
+| `impala_rate_limited_requests_5m` | `api_key`, `model` | Rate-limited requests. Already counted under `error="client"`. |
+| `impala_timed_out_requests_5m` | `api_key`, `model` | Timed-out requests. Already counted under `error="service"`. |
+| `impala_request_latency_seconds` | `api_key`, `model`, `percentile` | End-to-end latency at `p50`, `p95` and `p99`. |
+| `impala_time_to_first_token_seconds` | `api_key`, `model`, `percentile` | Time to first token at `p50`, `p95` and `p99`, streaming requests only. |
+| `impala_metrics_incomplete` | `part` | `0` normally. `1` when some data in the window is missing (see below). |
+| `impala_metrics_window_end_timestamp_seconds` | | When the 5-minute window ends, as Unix seconds. |
+| `impala_metrics_grouped_pairs` | | `0` normally. The number of key and model pairs counted together under `(other)` (see below). |
+
+Time to first token is available on request. To turn it on for your team, contact your Impala account team.
+
+## Reading the values
+
+The values are already 5-minute totals. Don't apply `rate()` or `increase()` to them, and don't add them up over time. You can add counts across keys and models, but you can't add or average percentiles. A key and model with no traffic in the window has no series.
+
+The window normally ends 2 to 5 minutes before the scrape. Its counts can still change slightly for about 15 minutes while late and retried requests settle. The numbers match the Usage page for the same minutes.
+
+`impala_metrics_incomplete` reports each part of the scrape separately. With `part="requests"` at `1`, the four request count metrics have no series until the window's data is complete. With `part="time_to_first_token"` at `1` (sent only when time to first token is on), that metric has no series. The other metrics are still sent. An alert on `up` doesn't catch this, so alert on `impala_metrics_incomplete` too.
+
+## Key names
+
+`api_key` leaves out the 9-digit number that ends the names of keys made in the console. A key you create and rotate in the console keeps the same series. Keys that share a name are one series, so give keys distinct names to see them apart. A key with no name appears as `(unnamed` followed by the first 8 characters of an identifier for the key. To see spend and usage for each key separately, use [`/v1/account/spend`](/billing-api#get-spend) grouped by `api_key`.
+
+Past 300 key and model pairs, the least busy pairs are counted together under `api_key="(other)"` and `model="(other)"`, and `impala_metrics_grouped_pairs` says how many.
+
+## Errors
+
+When the metrics can't be read, the scrape fails with a `502` or `503`. It never reports zeros instead. A `503` carries a `code`:
+
+```json
+{
+  "detail": "Usage data is delayed, so current metrics are not available",
+  "code": "metrics_delayed"
+}
+```
+
+| Status | `code` | Meaning |
+| --- | --- | --- |
+| `401` | `invalid_api_key` | The key is missing, unknown, blocked or expired. |
+| `409` | `key_has_no_team` | The key isn't attached to a team. Contact Impala to attach it. |
+| `503` | `metrics_delayed` | The usage data is more than 10 minutes old. |
+| `503` | `metrics_too_large` | Your team has too many API keys and models in use to export. |
+
+A `502` means an upstream service didn't answer. The next scrape retries it.
