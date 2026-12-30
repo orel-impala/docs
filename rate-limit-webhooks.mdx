@@ -25,6 +25,8 @@ Before your router acts on events, log a few and check that your update logic wo
 
 The **Throughput** chart on the Usage page draws your RPM limit as a dashed line labeled `Rate limit: <N> req/min`. Use it to check how close your traffic runs to the limit.
 
+The line follows the limit that was in force at each point. If your limit changed during the time range, the line steps at each change and the label shows the range, for example `Rate limit: 200–6,000 req/min`. Hover over the chart to see the limit at each point. If your team no longer has a limit, the label ends in `(removed)`.
+
 - **All models**: the line shows your team's RPM limit.
 - **A single model**: if that model has its own RPM limit, the line shows the lower of the team limit and the model limit. Otherwise, the line shows the team limit, and the chart compares it with your busiest minute across all models.
 
@@ -35,6 +37,6 @@ With the line, the chart also shows:
 
 Hover the ⓘ next to the limit in the legend to see whose limit the line is. On a model's own limit, token limits and the team limit can still reject requests below the line.
 
-Impala counts limits in fixed 60-second windows that start with your first request, not on the clock minute. A minute on the chart can therefore show more requests than the limit. The line shows the current limit. If your limit changed recently, earlier minutes can sit above or below the line.
+Impala counts limits in fixed 60-second windows that start with your first request, not on the clock minute. A minute on the chart can therefore show more requests than the limit.
 
-If your limits are set only on API keys, the chart shows no line. If requests are blocked for your team, the chart shows a note instead of a line.
+If your limits are set only on API keys, the chart shows no line. If requests are blocked for your team, the chart shows a note. The line still shows your limit from before the block.
